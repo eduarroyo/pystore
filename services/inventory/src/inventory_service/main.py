@@ -1,6 +1,8 @@
-import random
 from enum import StrEnum, auto
-from fastapi import FastAPI, Query
+from fastapi import FastAPI, Query, status
+from pydantic import BaseModel, Field
+from datetime import datetime, timezone
+import random
 
 app = FastAPI(
     title="PyStore Inventory API",
@@ -72,4 +74,34 @@ async def inventory_movements(product_id: int, limit: int = Query(default=20, gt
             }
             for _ in range(random.randint(0, limit))
         ]
+    }
+
+class CreateProductCommand(BaseModel):
+    sku: str = Field(min_length=3, max_length=30)
+    name: str = Field(min_length=3, max_length=100)
+    initial_quantity: int = Field(ge=0)
+    minimum_stock: int = Field(ge=0)
+
+class CreateProductResponse(BaseModel):
+    id: int
+    sku: str
+    name: str
+    initial_quantity: int
+    minimum_stock: int
+    created_at: datetime
+
+@app.post(
+    "/api/v1/inventory",
+    status_code=status.HTTP_201_CREATED,
+    response_model=CreateProductResponse # Declaramos que el contrato de reespuesta es CreateProductResponse
+)
+async def add_product(command: CreateProductCommand):
+    return {
+        "id": random.randint(1,100), # Probar a comentar aquí un campo de los que son obligatorios: tendremos error 500 por incumplir el contrato de respuesta
+        "sku": command.sku,
+        "name": command.name,
+        "initial_quantity": command.initial_quantity,
+        "minimum_stock": command.minimum_stock,
+        "created_at": datetime.now(timezone.utc),
+        "internal_cost": 123.45 # Este campo no se incluye en la respuesta porque no está en CreateProductResponse (el contrato de respuesta)
     }
