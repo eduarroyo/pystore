@@ -1,8 +1,10 @@
 from enum import StrEnum, auto
-from fastapi import FastAPI, Query, status
+from fastapi import FastAPI, Query, status, Depends, Path
 from pydantic import BaseModel, Field
 from datetime import datetime, timezone
 import random
+
+from .infrastructure.inventory_repository import InventoryRepository
 
 app = FastAPI(
     title="PyStore Inventory API",
@@ -13,15 +15,6 @@ app = FastAPI(
 @app.get("/health")
 async def health_check():
     return {"status": "healthy"}
-
-@app.get("/api/v1/inventory/{product_id}")
-async def get_inventory(product_id: int):
-    return {
-        "product_id": product_id,
-        "quantity": 100,
-        "reserved": 15,
-        "available": 85,
-    }
 
 @app.get("/api/v1/inventory")
 async def list_inventory(
@@ -105,3 +98,12 @@ async def add_product(command: CreateProductCommand):
         "created_at": datetime.now(timezone.utc),
         "internal_cost": 123.45 # Este campo no se incluye en la respuesta porque no está en CreateProductResponse (el contrato de respuesta)
     }
+
+def get_inventory_repository():
+    return InventoryRepository()
+
+@app.get("/api/v1/inventory/{product_id}")
+async def get_inventory(
+    product_id: int = Path(gt=0),
+    repository: InventoryRepository = Depends(get_inventory_repository)):
+    return repository.get_stock_by_product_id(product_id)
