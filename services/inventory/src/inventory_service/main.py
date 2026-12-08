@@ -1,4 +1,6 @@
-from fastapi import FastAPI
+import random
+from enum import StrEnum, auto
+from fastapi import FastAPI, Query
 
 app = FastAPI(
     title="PyStore Inventory API",
@@ -6,7 +8,68 @@ app = FastAPI(
     version="0.1.0",
 )
 
-
 @app.get("/health")
 async def health_check():
     return {"status": "healthy"}
+
+@app.get("/api/v1/inventory/{product_id}")
+async def get_inventory(product_id: int):
+    return {
+        "product_id": product_id,
+        "quantity": 100,
+        "reserved": 15,
+        "available": 85,
+    }
+
+@app.get("/api/v1/inventory")
+async def list_inventory(
+    low_stock: bool = False,
+    limit: int = 100,
+):
+    return {
+        "low_stock": low_stock,
+        "limit": limit,
+        "items": [
+            {
+                "product_id": 123,
+                "quantity": 10,
+                "reserved": 8,
+                "available": 2,
+            },
+            {
+                "product_id": 456,
+                "quantity": 50,
+                "reserved": 10,
+                "available": 40,
+            },
+        ],
+    }
+
+class MovementType(StrEnum):
+    ENTRY = auto()       # Entrada de mercancía (compras, recepción)
+    EXIT = auto()        # Salida de mercancía (ventas, envíos)
+    ADJUSTMENT = auto()  # Ajuste manual por inventario físico o error
+    RETURN = auto()      # Devolución (de cliente o hacia proveedor)
+    TRANSFER = auto()    # Traslado entre almacenes o ubicaciones
+    DAMAGED = auto()     # Baja por rotura, merma o caducidad
+
+@app.get("/api/v1/inventory/{product_id}/movements")
+async def inventory_movements(product_id: int, limit: int = Query(default=20, gt=0), movement_type: MovementType | None = None):
+    movement_types = (
+        [movement_type]
+        if movement_type is not None
+        else list(MovementType)
+    )
+
+    return {
+        "product_id": product_id,
+        "limit": limit,
+        "movement_type": movement_type,
+        "items": [
+            {
+                "type": random.choice(movement_types),
+                "quantity": random.randint(1, 100),
+            }
+            for _ in range(random.randint(0, limit))
+        ]
+    }
