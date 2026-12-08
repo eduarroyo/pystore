@@ -1,5 +1,5 @@
 from enum import StrEnum, auto
-from fastapi import FastAPI, Query, status, Depends, Path
+from fastapi import FastAPI, Query, status, Depends, Path, HTTPException
 from pydantic import BaseModel, Field
 from datetime import datetime, timezone
 import random
@@ -102,8 +102,17 @@ async def add_product(command: CreateProductCommand):
 def get_inventory_repository():
     return InventoryRepository()
 
-@app.get("/api/v1/inventory/{product_id}")
+def product_exists(product_id: int, repository: InventoryRepository = Depends(get_inventory_repository)):
+    product = repository.get_product_by_id(product_id)
+    if product is None:
+        raise HTTPException(status_code=404,  detail="Product not found")
+
+@app.get(
+    "/api/v1/inventory/{product_id}",
+    dependencies=[Depends(product_exists)]
+)
 async def get_inventory(
     product_id: int = Path(gt=0),
-    repository: InventoryRepository = Depends(get_inventory_repository)):
+    repository: InventoryRepository = Depends(get_inventory_repository)
+):
     return repository.get_stock_by_product_id(product_id)
